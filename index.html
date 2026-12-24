@@ -165,7 +165,7 @@ function create(q){
   box.append(el("pre",code),d);return box;
 }
 $("ask").onsubmit=async e=>{e.preventDefault();refresh();
-  const q=$("q").value.trim(),m=$("mode").value,cost={search:1,fast:1,studio:5}[m];
+  const q=$("q").value.trim(),m=$("mode").value,cost={search:1,fast:1,studio:10}[m];
   if(!q)return;
   if(plan().credits-S.used<cost)return alert("Plus assez de crédits pour aujourd’hui.");
   const wait=el("div","","msg dots");$("log").append(el("div",q,"msg me"),wait);$("q").value="";$("send").disabled=true;

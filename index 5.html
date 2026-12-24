@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NovaIA</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@700&family=Figtree:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#eef7f6;--card:#fff;--ink:#0f2b33;--soft:#56757c;--line:#cfe3e1;--a:#08797a;--on:#fff;--sun:#ffc145}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#0c1d22;--card:#132a31;--ink:#e6f4f2;--soft:#94b3b7;--line:#25444c;--a:#3fd0c4;--on:#062024}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;font:16px/1.55 Figtree,sans-serif;background:var(--bg);color:var(--ink)}
+h1,h2,h3{font-family:'Bricolage Grotesque',sans-serif;line-height:1.15;margin:.3em 0}
+input,textarea,button,select{font:inherit;color:inherit;border:1px solid var(--line);border-radius:12px;padding:10px 13px;background:var(--card)}
+input,textarea{width:100%;margin:5px 0}
+button{cursor:pointer;font-weight:600}.go{background:var(--a);color:var(--on);border:0}button:disabled{opacity:.5;cursor:default}
+.box{max-width:420px;margin:12vh auto;padding:20px}
+.wrap{max-width:760px;margin:auto;padding:16px}
+nav{display:flex;gap:6px;overflow-x:auto;padding:10px;border-bottom:1px solid var(--line);align-items:center}
+nav b{font-family:'Bricolage Grotesque';font-size:20px;margin-right:auto}
+#credits{background:var(--sun);color:#3b2800;border-radius:99px;padding:3px 10px;white-space:nowrap;font-weight:600}
+.plan{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin:10px 0}
+.msg{margin:14px 0;white-space:pre-wrap;overflow-wrap:anywhere}.me{background:var(--card);padding:10px 14px;border-radius:16px 16px 4px 16px;margin-left:15%}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.dots:after{content:'●●●';color:var(--a);animation:p 1s infinite}@keyframes p{50%{opacity:.2}}
+iframe{width:100%;height:320px;border:1px solid var(--line);border-radius:12px;background:#fff}
+pre{max-height:220px;overflow:auto;background:var(--card);padding:10px;border-radius:12px;font-size:13px}
+</style>
+</head>
+<body>
+<section id="login" class="box">
+  <h1>Ton idée devient un jeu ou un site.</h1>
+  <form id="f">
+    <input id="email" type="email" placeholder="Ton adresse e-mail" required>
+    <input id="pseudo" placeholder="Ton pseudo" maxlength="20" required>
+    <button class="go">Continuer</button>
+  </form>
+  <small>Ton e-mail et ton pseudo peuvent être envoyés au créateur du site.</small>
+</section>
+
+<section id="plans" class="wrap" hidden><h2>Choisis ton forfait</h2><div id="list"></div></section>
+
+<div id="app" hidden>
+  <nav><b id="brand"></b><span id="credits"></span><button data-v="chat">Chat</button><button data-v="projects">Projets</button><button data-v="skills">Skills</button><button id="change">Forfaits</button></nav>
+  <main class="wrap">
+    <section id="chat">
+      <h2 id="hello"></h2><div id="log" aria-live="polite"></div>
+      <div class="row">
+        <select id="mode"><option value="search">Moteur de recherche 1.1</option><option value="studio">Studio de création</option><option value="fast">IA instantanée</option></select>
+      </div>
+      <form id="ask" class="row"><input id="q" maxlength="400" placeholder="Pose ta question ou décris ton jeu…" style="flex:1" required><button class="go" id="send">Envoyer</button></form>
+    </section>
+    <section id="projects" hidden><h2>Tes projets</h2><p id="rule"></p>
+      <form id="add"><input id="pname" placeholder="Nom du projet ou de l’entreprise" required><input id="url" type="url" placeholder="https://lien-de-ta-communaute-roblox" required><button class="go">Ajouter le lien</button></form><div id="plist"></div></section>
+    <section id="skills" hidden><h2>Skills</h2><p>Active ce que ton IA doit respecter en créant.</p><div id="slist"></div></section>
+  </main>
+</div>
+
+<script>
+/* ===== TON PANNEAU DE CONTRÔLE : modifie ici ===== */
+const CONFIG={
+  nom:"Bloxa IA",
+  base:"https://script.google.com/macros/s/AKfycby3jZSMbFkAOpvVkW0BE1nkTDO6ATx80LLt9V4_zWRSyc0NYTkpTx0Q68QanvusDyvg/exec", // adresse de ton script Google (elle finit par /exec)
+  formulaire:"", // lien Formspree pour recevoir les e-mails
+  mesReponses:{"qui es-tu":"Je suis NovaIA, ton assistant de création.","bonjour":"Salut ! Qu’est-ce qu’on crée aujourd’hui ?"},
+  // codes à donner à tes abonnés (visibles dans le code : pas sécurisé)
+  codes:{Standard:"STD-2026",Pro:"PRO-2026",Entreprise:"BOSS-2026"}
+};
+const PLANS={
+  Free:{prix:"0 €",credits:20,liens:1,studio:"2.4"},
+  Standard:{prix:"9,99 € / mois",credits:200,liens:3,studio:"5.8",fast:1},
+  Pro:{prix:"24,99 € / mois",credits:800,liens:10,studio:"5.8",fast:1},
+  Max:{prix:"99 € / mois",credits:3000,liens:25,studio:"5.8",fast:1,bientot:1},
+  Ultra:{prix:"249 € / mois",credits:10000,liens:50,studio:"5.8",fast:1,bientot:1},
+  Entreprise:{prix:"4 999 € / mois",credits:100000,liens:200,studio:"5.8",fast:1}
+};
+const SKILLS=["Design soigné","Adapté au téléphone","Code expliqué","Spécial Roblox"];
+const $=id=>document.getElementById(id);
+const el=(tag,text,cls)=>{const e=document.createElement(tag);e.textContent=text||"";if(cls)e.className=cls;return e};
+const today=new Date().toDateString();
+let S={links:[],skills:[]};
+try{S=JSON.parse(localStorage.nova)||S}catch(e){}
+const save=()=>{try{localStorage.nova=JSON.stringify(S)}catch(e){}};
+const plan=()=>PLANS[S.plan];
+function show(id){["login","plans","app"].forEach(x=>$(x).hidden=x!==id)}
+function refresh(){
+  if(S.day!==today){S.day=today;S.used=0}
+  $("credits").textContent=(plan().credits-S.used)+" crédits";
+  $("hello").textContent="Salut "+S.pseudo+" 👋";
+  $("mode").options[1].text="Studio de création "+plan().studio;
+  $("mode").options[2].disabled=!plan().fast;
+  $("mode").options[2].text="IA instantanée"+(plan().fast?"":" (abonnement)");
+  if(!plan().fast&&$("mode").value==="fast")$("mode").value="search";
+  $("rule").textContent=S.links.length+" lien(s) sur "+plan().liens+" avec le forfait "+S.plan+".";
+  $("plist").replaceChildren(...S.links.map((l,i)=>{
+    const d=el("div","","plan row"),a=el("a",l.n),x=el("button","Retirer");
+    a.href=l.u;a.target="_blank";a.rel="noopener";a.style.color="var(--a)";a.style.marginRight="auto";
+    x.onclick=()=>{S.links.splice(i,1);save();refresh()};d.append(a,x);return d}));
+  save();
+}
+function drawPlans(){
+  $("list").replaceChildren(...Object.entries(PLANS).map(([n,p])=>{
+    const d=el("div","","plan"),b=el("button",p.bientot?"Pas encore disponible":"Choisir "+n,"go");
+    d.append(el("h3",n+" : "+p.prix),el("p",`${p.credits} crédits par jour, ${p.liens} lien(s), recherche 1.1, studio ${p.studio}${p.fast?", IA instantanée":""}`),b);
+    b.disabled=!!p.bientot;
+    b.onclick=()=>{
+      if(n!=="Free"&&prompt("Entre ton code "+n)!==CONFIG.codes[n])return alert("Code incorrect. Demande-le au créateur du site.");
+      S.plan=n;show("app");refresh()};
+    return d}));
+}
+$("f").onsubmit=e=>{e.preventDefault();S.email=$("email").value;S.pseudo=$("pseudo").value;save();
+  if(CONFIG.formulaire)fetch(CONFIG.formulaire,{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify({email:S.email,pseudo:S.pseudo})}).catch(()=>{});
+  show("plans")};
+$("change").onclick=()=>show("plans");
+document.querySelectorAll("[data-v]").forEach(b=>b.onclick=()=>["chat","projects","skills"].forEach(x=>$(x).hidden=x!==b.dataset.v));
+$("add").onsubmit=e=>{e.preventDefault();const u=$("url").value;
+  if(!/^https?:\/\//i.test(u))return alert("Le lien doit commencer par https://");
+  if(S.links.length>=plan().liens)return alert("Limite de ton forfait atteinte.");
+  S.links.push({n:$("pname").value,u});e.target.reset();refresh()};
+SKILLS.forEach(s=>{const l=el("label","","plan row"),c=el("input");c.type="checkbox";c.style.width="auto";c.checked=S.skills.includes(s);
+  c.onchange=()=>{S.skills=c.checked?[...S.skills,s]:S.skills.filter(x=>x!==s);save()};l.append(c,s);$("slist").append(l)});
+
+// C'est toi qui réponds : la question part dans ta base, le site attend ta réponse
+async function human(q,wait){
+  const r=await fetch(CONFIG.base,{method:"POST",body:JSON.stringify({q,pseudo:S.pseudo})});
+  const id=(await r.json()).id;
+  if(!id)throw 0;
+  wait.textContent="Recherche des sources en cours, réponse dans quelques minutes. Garde la page ouverte. ";
+  for(;;){
+    await new Promise(ok=>setTimeout(ok,10000));
+    let a=null;
+    try{a=(await (await fetch(CONFIG.base+"?id="+id)).json()).r}catch(e){}
+    if(a){
+      const box=el("div","","msg");
+      String(a).split(/(https?:\/\/\S+)/).forEach((t,i)=>{
+        if(i%2){const l=el("a",t);l.href=t;l.target="_blank";l.style.color="var(--a)";box.append(l)}else box.append(t)});
+      return box;
+    }
+  }
+}
+async function search(q){
+  const r=await fetch("https://fr.wikipedia.org/w/api.php?action=query&list=search&format=json&origin=*&srlimit=3&srsearch="+encodeURIComponent(q));
+  const res=(await r.json()).query.search;
+  const box=el("div",res.length?"Voici les sources trouvées :":"Aucune source trouvée. Essaie avec d’autres mots.","msg");
+  res.forEach(x=>{const a=el("a",x.title);a.href="https://fr.wikipedia.org/?curid="+x.pageid;a.target="_blank";a.style.color="var(--a)";
+    const t=new DOMParser().parseFromString(x.snippet,"text/html").body.textContent;
+    box.append(el("br"),el("br"),a,el("br"),t+"…")});
+  return box;
+}
+function create(q){
+  const t=q.replace(/[<>&"'\\]/g,""),box=el("div","","msg"),pro=plan().studio==="5.8";
+  let code,file="index.html";
+  if(/roblox/i.test(q)||S.skills.includes("Spécial Roblox")){
+    file="script.lua";
+    code=`-- ${t.replace(/\n/g," ")}\n-- À mettre dans une Part (brique mortelle d'obby)\nscript.Parent.Touched:Connect(function(hit)\n  local h = hit.Parent:FindFirstChildOfClass("Humanoid")\n  if h then h.Health = 0 end\nend)`;
+  }else{
+    const game=/jeu|game|clic/i.test(q);
+    code=`<!DOCTYPE html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><body style="font-family:sans-serif;text-align:center;background:${pro?"linear-gradient(135deg,#08797a,#0f2b33)":"#0f2b33"};color:#fff;min-height:90vh"><h1>${t}</h1>`+
+    (game?`<p>Score : <b id="s">0</b></p><button id="b" style="font-size:40px;position:relative">⭐</button><script>let n=0;b.onclick=()=>{s.textContent=++n;${pro?"b.style.left=(Math.random()*200-100)+'px';b.style.top=(Math.random()*200)+'px'":""}}<\/script>`
+         :`<p>Bienvenue sur notre site.</p><h2>À propos</h2><p>Écris ta présentation ici.</p><h2>Contact</h2><p>ton@email.com</p>`);
+  }
+  box.append("Voici un premier modèle avec le studio "+plan().studio+" :");
+  if(file==="index.html"){const f=el("iframe");f.sandbox="allow-scripts";f.srcdoc=code;box.append(f)}
+  const d=el("a","Télécharger "+file);d.download=file;d.href=URL.createObjectURL(new Blob([code]));d.style.color="var(--a)";
+  box.append(el("pre",code),d);return box;
+}
+$("ask").onsubmit=async e=>{e.preventDefault();refresh();
+  const q=$("q").value.trim(),m=$("mode").value,cost={search:1,fast:1,studio:5}[m];
+  if(!q)return;
+  if(plan().credits-S.used<cost)return alert("Plus assez de crédits pour aujourd’hui.");
+  const wait=el("div","","msg dots");$("log").append(el("div",q,"msg me"),wait);$("q").value="";$("send").disabled=true;
+  wait.scrollIntoView({behavior:"smooth"});
+  try{
+    await new Promise(r=>setTimeout(r,m==="fast"?200:1200));
+    const key=Object.keys(CONFIG.mesReponses).find(k=>q.toLowerCase().includes(k));
+    const answer=key?el("div",CONFIG.mesReponses[key],"msg"):m==="studio"?create(q):CONFIG.base&&m==="search"?await human(q,wait):await search(q);
+    wait.replaceWith(answer);S.used+=cost;
+  }catch(err){wait.className="msg";wait.textContent="La recherche n’a pas marché. Vérifie ta connexion et réessaie."}
+  $("send").disabled=false;refresh();
+};
+$("brand").textContent=document.title=CONFIG.nom;
+drawPlans();
+if(S.plan&&PLANS[S.plan]){show("app");refresh()}else if(S.email)show("plans");
+</script>
+</body>
+</html>
